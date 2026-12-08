@@ -5,6 +5,10 @@ percentage) for your laptop battery and connected Bluetooth or wireless
 devices (mouse, keyboard, headset…). Styled to sit alongside the
 built-in Plasma widgets.
 
+| Dark theme | Light theme |
+|:---:|:---:|
+| <img src="docs/battery-monitor-dark.png" width="194" alt="Battery Monitor on a dark theme"> | <img src="docs/battery-monitor-bright.png" width="194" alt="Battery Monitor on a light theme"> |
+
 ## Features
 
 - A row with icon, name and percentage for every device that reports a battery
