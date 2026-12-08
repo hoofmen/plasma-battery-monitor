@@ -1,0 +1,21 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "KPlugin": {
+        "Id": "org.hoofmen.batterymonitor",
+        "Name": "Battery Monitor",
+        "Description": "Compact battery levels for your laptop and Bluetooth devices",
+        "Icon": "battery-full-symbolic",
+        "Category": "System Information",
+        "Version": "0.1",
+        "Authors": [
+            {
+                "Name": "Osman H. Romero",
+                "Email": "hoofmen@gmail.com"
+            }
+        ],
+        "License": "GPL-2.0-or-later",
+        "Website": "https://github.com/hoofmen/plasma-battery-monitor",
+        "BugReportUrl": "https://github.com/hoofmen/plasma-battery-monitor/issues"
+    }
+}

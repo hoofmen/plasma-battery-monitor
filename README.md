@@ -1,0 +1,78 @@
+# Plasma Battery Monitor
+
+A tiny battery widget for KDE Plasma 6: one row per device (icon, name,
+percentage) for your laptop battery and connected Bluetooth or wireless
+devices (mouse, keyboard, headset…). Styled to sit alongside the
+built-in Plasma widgets.
+
+## Features
+
+- A row with icon, name and percentage for every device that reports a battery
+- In a panel: a compact icon + percentage strip; click it for the rows
+- Laptop battery shown first, peripherals sorted by name
+- Devices show up and disappear on their own as they connect: nothing to configure
+- At 10% or less shown in your theme's warning color, charging in its positive color
+- Follows your Plasma color scheme
+
+## Requirements
+
+- KDE Plasma 6
+- UPower, which ships with Plasma
+
+The widget reads the same battery data as Plasma's own Power and Battery
+widget, so it shows any device that `upower -d` lists with a percentage.
+Bluetooth headsets report their battery through PipeWire and BlueZ; some
+(for example AirPods) do not report it on Linux at all.
+
+## Installation
+
+### From source
+
+```bash
+git clone https://github.com/hoofmen/plasma-battery-monitor.git
+cd plasma-battery-monitor
+kpackagetool6 -t Plasma/Applet -i package
+```
+
+Then right-click the desktop or a panel → **Add or Manage Widgets…** →
+search for **Battery Monitor**.
+
+To update after pulling changes:
+
+```bash
+kpackagetool6 -t Plasma/Applet -u package
+systemctl --user restart plasma-plasmashell
+```
+
+## Development
+
+Run the widget in a window without installing it:
+
+```bash
+plasmoidviewer -a package
+```
+
+Lint and test:
+
+```bash
+qmllint package/contents/ui/*.qml
+qmltestrunner -input tests
+```
+
+`plasmoidviewer` is part of the `plasma-sdk` package; `qmllint` and
+`qmltestrunner` ship with Qt 6 (on Arch-based systems in
+`/usr/lib/qt6/bin`).
+
+### Building a release
+
+A `.plasmoid` is a zip of the contents of `package/`, with
+`metadata.json` at the root of the archive. Bump `Version` in
+`package/metadata.json`, then build it:
+
+```bash
+bsdtar --format zip -cf plasma-battery-monitor-<version>.plasmoid -C package metadata.json contents
+```
+
+## License
+
+GPL-2.0-or-later. See [LICENSE](LICENSE).
