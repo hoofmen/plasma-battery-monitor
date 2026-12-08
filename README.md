@@ -30,6 +30,27 @@ Bluetooth headsets report their battery through PipeWire and BlueZ; some
 
 ## Installation
 
+### From a release
+
+Download the latest `.plasmoid` file from the
+[Releases page](https://github.com/hoofmen/plasma-battery-monitor/releases/latest)
+and install it:
+
+```bash
+kpackagetool6 -t Plasma/Applet -i plasma-battery-monitor-<version>.plasmoid
+```
+
+Then right-click the desktop or a panel → **Add or Manage Widgets…** →
+search for **Battery Monitor**.
+
+To upgrade to a newer release, use `-u` instead of `-i` and restart Plasma
+so the running widget picks up the change:
+
+```bash
+kpackagetool6 -t Plasma/Applet -u plasma-battery-monitor-<version>.plasmoid
+systemctl --user restart plasma-plasmashell
+```
+
 ### From source
 
 ```bash
@@ -76,6 +97,9 @@ A `.plasmoid` is a zip of the contents of `package/`, with
 ```bash
 bsdtar --format zip -cf plasma-battery-monitor-<version>.plasmoid -C package metadata.json contents
 ```
+
+Install the built file with `kpackagetool6 -u` (see above) to check it
+before publishing.
 
 ## License
 
