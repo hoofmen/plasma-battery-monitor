@@ -36,11 +36,12 @@ PlasmoidItem {
         onSourceAdded: source => connectSource(source)
         onSourceRemoved: source => {
             disconnectSource(source)
-            root.devices = Devices.fromData(pmSource.data)
+            // The removed source's last data can linger in the map.
+            root.devices = Devices.fromData(pmSource.sources.filter(s => s !== source), pmSource.data)
         }
         // newData's own "data" argument holds one source only, so read the
         // whole map from the DataSource.
-        onNewData: (sourceName, sourceData) => root.devices = Devices.fromData(pmSource.data)
+        onNewData: (sourceName, sourceData) => root.devices = Devices.fromData(pmSource.sources, pmSource.data)
     }
 
     compactRepresentation: MouseArea {

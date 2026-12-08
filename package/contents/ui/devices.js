@@ -26,20 +26,21 @@ function iconForType(type) {
     return icons[type] ?? "battery-full-symbolic";
 }
 
-// Turns the engine's data map into a sorted list of devices:
-// internal batteries first, then peripherals by name.
-function fromData(data) {
-    const summary = data["Battery"];
-    const sources = summary && summary["Sources"] ? summary["Sources"] : [];
+// Turns the engine's sources into a sorted list of devices: internal
+// batteries first, then peripherals by name. A source is a device when it
+// has both a type and a percentage; that leaves out the "Battery" summary,
+// whose own list of devices can miss ones that reconnected after the
+// engine started.
+function fromData(sources, data) {
     const devices = [];
     for (const source of sources) {
         const d = data[source];
-        if (!d || d["Percent"] === undefined) {
+        if (!d || d["Type"] === undefined || d["Percent"] === undefined) {
             continue;
         }
         devices.push({
             name: d["Pretty Name"] || d["Product"] || source,
-            type: d["Type"] || "Unknown",
+            type: d["Type"],
             percent: d["Percent"],
             state: d["State"] || "Unknown",
             internal: d["Is Power Supply"] === true,

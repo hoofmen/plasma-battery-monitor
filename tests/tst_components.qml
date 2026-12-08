@@ -23,13 +23,17 @@ TestCase {
 
     // fromData
 
-    function test_from_data_without_summary_is_empty() {
-        compare(Devices.fromData({}).length, 0);
+    // Builds the (sources, data) pair the DataSource hands to fromData.
+    function devicesFrom(data) {
+        return Devices.fromData(Object.keys(data), data);
+    }
+
+    function test_from_data_without_sources_is_empty() {
+        compare(devicesFrom({}).length, 0);
     }
 
     function test_from_data_sorts_internal_first_then_by_name() {
-        const devices = Devices.fromData({
-            Battery: { Sources: ["Battery0", "Battery1", "Battery2"] },
+        const devices = devicesFrom({
             Battery0: { "Pretty Name": "MX Master 3S", Type: "Mouse", Percent: 70 },
             Battery1: { "Pretty Name": "Keychron K2", Type: "Keyboard", Percent: 100 },
             Battery2: { "Pretty Name": "Internal", Type: "Battery", Percent: 55, "Is Power Supply": true },
@@ -37,20 +41,36 @@ TestCase {
         compare(devices.map(d => d.name), ["Internal", "Keychron K2", "MX Master 3S"]);
     }
 
-    function test_from_data_skips_sources_without_percent() {
-        const devices = Devices.fromData({
-            Battery: { Sources: ["Battery0", "Battery1", "Battery2"] },
-            Battery0: { "Pretty Name": "Mouse", Percent: 70 },
-            Battery1: { "Pretty Name": "Not reported yet" },
-            // Battery2 is listed in the summary but missing from the data.
+    // The summary's own device list can be stale after devices reconnect,
+    // which once left the widget empty in a long-running Plasma session.
+    function test_from_data_ignores_summary_device_list() {
+        const devices = devicesFrom({
+            Battery: { Percent: 0, State: "Unknown", Sources: [] },
+            Battery3: { "Pretty Name": "Keychron K2", Type: "Keyboard", Percent: 100 },
+        });
+        compare(devices.map(d => d.name), ["Keychron K2"]);
+    }
+
+    function test_from_data_skips_non_device_sources() {
+        const devices = devicesFrom({
+            "AC Adapter": { "Plugged in": false },
+            "Sleep States": { Suspend: true },
+            Battery0: { "Pretty Name": "Mouse", Type: "Mouse", Percent: 70 },
+            Battery1: { "Pretty Name": "Not reported yet", Type: "Mouse" },
+        });
+        compare(devices.map(d => d.name), ["Mouse"]);
+    }
+
+    function test_from_data_skips_sources_without_data() {
+        const devices = Devices.fromData(["Battery0", "Battery1"], {
+            Battery0: { "Pretty Name": "Mouse", Type: "Mouse", Percent: 70 },
         });
         compare(devices.map(d => d.name), ["Mouse"]);
     }
 
     function test_from_data_keeps_zero_percent() {
-        const devices = Devices.fromData({
-            Battery: { Sources: ["Battery0"] },
-            Battery0: { "Pretty Name": "Empty", Percent: 0 },
+        const devices = devicesFrom({
+            Battery0: { "Pretty Name": "Empty", Type: "Mouse", Percent: 0 },
         });
         compare(devices.length, 1);
         compare(devices[0].percent, 0);
@@ -64,17 +84,14 @@ TestCase {
         ];
     }
     function test_from_data_name_fallback(data) {
-        const device = Object.assign({ Percent: 50 }, data.device);
-        const devices = Devices.fromData({ Battery: { Sources: ["Battery0"] }, Battery0: device });
-        compare(devices[0].name, data.expected);
+        const device = Object.assign({ Type: "Headset", Percent: 50 }, data.device);
+        compare(devicesFrom({ Battery0: device })[0].name, data.expected);
     }
 
-    function test_from_data_defaults_missing_type_and_state() {
-        const devices = Devices.fromData({
-            Battery: { Sources: ["Battery0"] },
-            Battery0: { Percent: 50 },
+    function test_from_data_defaults_missing_state() {
+        const devices = devicesFrom({
+            Battery0: { Type: "Mouse", Percent: 50 },
         });
-        compare(devices[0].type, "Unknown");
         compare(devices[0].state, "Unknown");
         compare(devices[0].internal, false);
     }
