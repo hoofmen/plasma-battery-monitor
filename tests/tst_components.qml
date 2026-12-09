@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import QtQuick
+import QtQuick.Layouts
 import QtTest
 import org.kde.kirigami as Kirigami
 import "../package/contents/ui"
@@ -18,6 +19,21 @@ TestCase {
         id: deviceComponent
         DeviceBattery {
             width: 200
+        }
+    }
+
+    Component {
+        id: twoRowsComponent
+        ColumnLayout {
+            width: 300
+            DeviceBattery {
+                name: "Keychron K2"
+                percent: 100
+            }
+            DeviceBattery {
+                name: "Logitech MX Master 3S"
+                percent: 5
+            }
         }
     }
 
@@ -142,5 +158,25 @@ TestCase {
         const expected = { negative: theme.negativeTextColor, positive: theme.positiveTextColor, normal: theme.textColor }[data.color];
         verify(Qt.colorEqual(findChild(device, "percentLabel").color, expected));
         verify(Qt.colorEqual(findChild(device, "icon").color, expected));
+    }
+    // A long name (the same mouse can be reported as "MX Master 3S" or
+    // "Logitech MX Master 3S") must not push its percentage out of line.
+    function test_percent_column_lines_up_across_rows() {
+        const rows = createTemporaryObject(twoRowsComponent, this);
+        waitForRendering(rows);
+        const full = findChild(rows.children[0], "percentLabel");
+        const low = findChild(rows.children[1], "percentLabel");
+        verify(full.width > 0);
+        compare(low.width, full.width);
+        compare(low.mapToItem(rows, 0, 0).x, full.mapToItem(rows, 0, 0).x);
+    }
+
+    function test_percent_width_does_not_change_with_value() {
+        const device = createTemporaryObject(deviceComponent, this, { showName: false, percent: 5 });
+        const label = findChild(device, "percentLabel");
+        const narrow = label.width;
+        device.percent = 100;
+        waitForRendering(device);
+        compare(label.width, narrow);
     }
 }

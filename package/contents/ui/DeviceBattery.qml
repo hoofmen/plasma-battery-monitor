@@ -44,9 +44,23 @@ RowLayout {
     PlasmaComponents.Label {
         id: percentLabel
         objectName: "percentLabel"
+        // Same width for every value, so the column lines up across rows
+        // and nothing shifts when a name or a percentage changes.
+        Layout.minimumWidth: Math.ceil(widest.advanceWidth)
+        Layout.preferredWidth: Layout.minimumWidth
+        Layout.leftMargin: device.showName ? Kirigami.Units.largeSpacing : 0
+        // Rows line numbers up on the right; in the panel strip a number stays
+        // next to its own icon.
+        horizontalAlignment: device.showName ? Text.AlignRight : Text.AlignLeft
         text: device.percent + "%"
         color: device.low ? Kirigami.Theme.negativeTextColor
              : device.charging ? Kirigami.Theme.positiveTextColor
              : Kirigami.Theme.textColor
+    }
+
+    TextMetrics {
+        id: widest
+        font: percentLabel.font
+        text: "100%"
     }
 }
