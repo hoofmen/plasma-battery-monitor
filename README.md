@@ -15,6 +15,7 @@ built-in Plasma widgets.
 - In a panel: a compact icon + percentage strip; click it for the rows
 - Laptop battery shown first, peripherals sorted by name
 - Devices show up and disappear on their own as they connect: nothing to configure
+- Resizable on the desktop; names that don't fit are cut off with "…"
 - At 10% or less shown in your theme's warning color, charging in its positive color
 - Follows your Plasma color scheme
 
@@ -23,10 +24,22 @@ built-in Plasma widgets.
 - KDE Plasma 6
 - UPower, which ships with Plasma
 
-The widget reads the same battery data as Plasma's own Power and Battery
-widget, so it shows any device that `upower -d` lists with a percentage.
-Bluetooth headsets report their battery through PipeWire and BlueZ; some
-(for example AirPods) do not report it on Linux at all.
+The widget reads battery levels straight from UPower, so it shows any
+device that `upower -d` lists with a percentage. Most Bluetooth headsets
+report their battery through PipeWire and BlueZ.
+
+### AirPods
+
+AirPods don't report their battery to Linux on their own. Install
+[airpods-battery](https://github.com/AlwxSin/airpods-battery) (AUR:
+`airpods-battery-git`), a small service that reads it from the AirPods
+and hands it to BlueZ and UPower. The widget then shows them like any other
+headset, with the lower of the two earbuds' levels:
+
+```bash
+paru -S airpods-battery-git
+systemctl --user enable --now airpods-battery
+```
 
 ## Installation
 
