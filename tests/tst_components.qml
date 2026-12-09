@@ -37,79 +37,92 @@ TestCase {
         }
     }
 
-    // fromData
+    // fromUPower
 
-    // Builds the (sources, data) pair the DataSource hands to fromData.
-    function devicesFrom(data) {
-        return Devices.fromData(Object.keys(data), data);
+    // One UPower device entry; props mirror org.freedesktop.UPower.Device.
+    // UPower types: 2 battery, 5 mouse, 6 keyboard, 19 headphones, 1 power
+    // adapter. States: 1 charging, 2 discharging, 4 fully charged.
+    function upower(name, props) {
+        return { path: "/org/freedesktop/UPower/devices/" + name, props: props };
     }
 
-    function test_from_data_without_sources_is_empty() {
-        compare(devicesFrom({}).length, 0);
+    function test_from_upower_without_devices_is_empty() {
+        compare(Devices.fromUPower([]).length, 0);
     }
 
-    function test_from_data_sorts_internal_first_then_by_name() {
-        const devices = devicesFrom({
-            Battery0: { "Pretty Name": "MX Master 3S", Type: "Mouse", Percent: 70 },
-            Battery1: { "Pretty Name": "Keychron K2", Type: "Keyboard", Percent: 100 },
-            Battery2: { "Pretty Name": "Internal", Type: "Battery", Percent: 55, "Is Power Supply": true },
-        });
+    function test_from_upower_maps_upower_fields() {
+        const devices = Devices.fromUPower([
+            upower("headphones_dev_40_B3", { Model: "AirPods Pro", Type: 19, Percentage: 96.4, State: 2, IsPresent: true, PowerSupply: false }),
+        ]);
+        compare(devices.length, 1);
+        compare(devices[0].name, "AirPods Pro");
+        compare(devices[0].type, "Headphone");
+        compare(devices[0].percent, 96);
+        compare(devices[0].state, "Discharging");
+        compare(devices[0].internal, false);
+    }
+
+    function test_from_upower_sorts_internal_first_then_by_name() {
+        const devices = Devices.fromUPower([
+            upower("mouse", { Model: "MX Master 3S", Type: 5, Percentage: 70 }),
+            upower("keyboard", { Model: "Keychron K2", Type: 6, Percentage: 100 }),
+            upower("BAT0", { Model: "Internal", Type: 2, Percentage: 55, PowerSupply: true }),
+        ]);
         compare(devices.map(d => d.name), ["Internal", "Keychron K2", "MX Master 3S"]);
+        compare(devices[0].internal, true);
     }
 
-    // The summary's own device list can be stale after devices reconnect,
-    // which once left the widget empty in a long-running Plasma session.
-    function test_from_data_ignores_summary_device_list() {
-        const devices = devicesFrom({
-            Battery: { Percent: 0, State: "Unknown", Sources: [] },
-            Battery3: { "Pretty Name": "Keychron K2", Type: "Keyboard", Percent: 100 },
-        });
-        compare(devices.map(d => d.name), ["Keychron K2"]);
-    }
-
-    function test_from_data_skips_non_device_sources() {
-        const devices = devicesFrom({
-            "AC Adapter": { "Plugged in": false },
-            "Sleep States": { Suspend: true },
-            Battery0: { "Pretty Name": "Mouse", Type: "Mouse", Percent: 70 },
-            Battery1: { "Pretty Name": "Not reported yet", Type: "Mouse" },
-        });
+    function test_from_upower_skips_power_adapter_and_empty_bay() {
+        const devices = Devices.fromUPower([
+            upower("line_power_AC", { Type: 1, Percentage: 0, PowerSupply: true }),
+            upower("BAT1", { Model: "Second bay", Type: 2, Percentage: 0, IsPresent: false, PowerSupply: true }),
+            upower("mouse", { Model: "Mouse", Type: 5, Percentage: 70 }),
+        ]);
         compare(devices.map(d => d.name), ["Mouse"]);
     }
 
-    function test_from_data_skips_sources_without_data() {
-        const devices = Devices.fromData(["Battery0", "Battery1"], {
-            Battery0: { "Pretty Name": "Mouse", Type: "Mouse", Percent: 70 },
-        });
+    function test_from_upower_skips_device_without_properties_yet() {
+        const devices = Devices.fromUPower([
+            upower("mouse", { Model: "Mouse", Type: 5, Percentage: 70 }),
+            upower("loading", undefined),
+            upower("partial", { Model: "No percentage yet", Type: 6 }),
+        ]);
         compare(devices.map(d => d.name), ["Mouse"]);
     }
 
-    function test_from_data_keeps_zero_percent() {
-        const devices = devicesFrom({
-            Battery0: { "Pretty Name": "Empty", Type: "Mouse", Percent: 0 },
-        });
+    function test_from_upower_keeps_zero_percent() {
+        const devices = Devices.fromUPower([
+            upower("mouse", { Model: "Empty", Type: 5, Percentage: 0 }),
+        ]);
         compare(devices.length, 1);
         compare(devices[0].percent, 0);
     }
 
-    function test_from_data_name_fallback_data() {
+    // D-Bus hands text and numbers to QML wrapped in objects, and a wrapped
+    // empty text is truthy; new String/new Number behave the same way.
+    function test_from_upower_name_fallback_data() {
         return [
-            { tag: "pretty name", device: { "Pretty Name": "Bose", Product: "QC35" }, expected: "Bose" },
-            { tag: "product", device: { Product: "QC35" }, expected: "QC35" },
-            { tag: "source", device: {}, expected: "Battery0" },
+            { tag: "model", model: new String("AirPods Pro"), vendor: new String("Apple"), expected: "AirPods Pro" },
+            { tag: "empty model", model: new String(""), vendor: new String("Logitech"), expected: "Logitech" },
+            { tag: "empty model and vendor", model: new String(""), vendor: new String(""), expected: "headphones_dev_40_B3" },
+            { tag: "missing", model: undefined, vendor: undefined, expected: "headphones_dev_40_B3" },
         ];
     }
-    function test_from_data_name_fallback(data) {
-        const device = Object.assign({ Type: "Headset", Percent: 50 }, data.device);
-        compare(devicesFrom({ Battery0: device })[0].name, data.expected);
+    function test_from_upower_name_fallback(data) {
+        const devices = Devices.fromUPower([
+            upower("headphones_dev_40_B3", { Model: data.model, Vendor: data.vendor, Type: new Number(19), Percentage: new Number(50) }),
+        ]);
+        compare(devices[0].name, data.expected);
+        compare(devices[0].type, "Headphone");
+        compare(devices[0].percent, 50);
     }
 
-    function test_from_data_defaults_missing_state() {
-        const devices = devicesFrom({
-            Battery0: { Type: "Mouse", Percent: 50 },
-        });
+    function test_from_upower_unknown_type_and_state() {
+        const devices = Devices.fromUPower([
+            upower("thing", { Model: "Thing", Type: 99, Percentage: 50, State: 0 }),
+        ]);
+        compare(devices[0].type, "Unknown");
         compare(devices[0].state, "Unknown");
-        compare(devices[0].internal, false);
     }
 
     function test_unknown_type_falls_back_to_battery_icon() {
@@ -159,6 +172,7 @@ TestCase {
         verify(Qt.colorEqual(findChild(device, "percentLabel").color, expected));
         verify(Qt.colorEqual(findChild(device, "icon").color, expected));
     }
+
     // A long name (the same mouse can be reported as "MX Master 3S" or
     // "Logitech MX Master 3S") must not push its percentage out of line.
     function test_percent_column_lines_up_across_rows() {

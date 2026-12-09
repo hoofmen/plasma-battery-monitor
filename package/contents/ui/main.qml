@@ -7,7 +7,7 @@ import QtQuick.Layouts
 import org.kde.plasma.plasmoid
 import org.kde.plasma.components as PlasmaComponents
 import org.kde.plasma.core as PlasmaCore
-import org.kde.plasma.plasma5support as P5Support
+import org.kde.plasma.workspace.dbus as DBus
 import org.kde.kirigami as Kirigami
 import "devices.js" as Devices
 
@@ -16,6 +16,8 @@ PlasmoidItem {
 
     readonly property bool vertical: Plasmoid.formFactor === PlasmaCore.Types.Vertical
     property var devices: []
+    // UPower object paths of every device it knows, one watcher each.
+    property var devicePaths: []
 
     // Rows on the desktop; a panel is too short for rows, so it gets the
     // icon + percentage strip and opens the rows in a popup.
@@ -27,21 +29,84 @@ PlasmoidItem {
         ? devices.map(d => i18nc("device name: percentage", "%1: %2%", d.name, d.percent)).join("\n") // qmllint disable unqualified
         : i18n("No devices with a battery") // qmllint disable unqualified
 
-    // Plasma's battery backend (UPower underneath). Sources come and go as
-    // devices connect, and values are pushed on change: no polling needed.
-    P5Support.DataSource {
-        id: pmSource
-        engine: "powermanagement"
-        connectedSources: sources
-        onSourceAdded: source => connectSource(source)
-        onSourceRemoved: source => {
-            disconnectSource(source)
-            // The removed source's last data can linger in the map.
-            root.devices = Devices.fromData(pmSource.sources.filter(s => s !== source), pmSource.data)
+    // Battery data comes straight from UPower over D-Bus: the device list
+    // once at start, then devices added and removed, and each device's
+    // properties as they change. No polling.
+    readonly property string upowerService: "org.freedesktop.UPower"
+    readonly property string upowerPath: "/org/freedesktop/UPower"
+
+    function pathOf(value) {
+        return String(value.value ?? value)
+    }
+
+    function enumerateDevices() {
+        const reply = DBus.SystemBus.asyncCall({
+            service: upowerService,
+            path: upowerPath,
+            iface: "org.freedesktop.UPower",
+            member: "EnumerateDevices",
+            arguments: [],
+            signature: "",
+        })
+        reply.finished.connect(() => {
+            if (!reply.isError) {
+                root.devicePaths = reply.value.map(root.pathOf)
+            }
+        })
+    }
+
+    function rebuild() {
+        const entries = []
+        for (let i = 0; i < watchers.count; i++) {
+            const watcher = watchers.objectAt(i) as DBus.Properties
+            if (watcher) {
+                entries.push({ path: watcher.path, props: watcher.properties })
+            }
         }
-        // newData's own "data" argument holds one source only, so read the
-        // whole map from the DataSource.
-        onNewData: (sourceName, sourceData) => root.devices = Devices.fromData(pmSource.sources, pmSource.data)
+        devices = Devices.fromUPower(entries)
+    }
+
+    Component.onCompleted: enumerateDevices()
+
+    DBus.DBusServiceWatcher {
+        busType: DBus.BusType.System
+        watchedService: root.upowerService
+        // UPower restarted: start over with its new device list.
+        onRegisteredChanged: registered ? root.enumerateDevices() : root.devicePaths = []
+    }
+
+    DBus.SignalWatcher {
+        busType: DBus.BusType.System
+        service: root.upowerService
+        path: root.upowerPath
+        iface: "org.freedesktop.UPower"
+
+        function dbusDeviceAdded(value) {
+            const path = root.pathOf(value)
+            if (!root.devicePaths.includes(path)) {
+                root.devicePaths = root.devicePaths.concat([path])
+            }
+        }
+        function dbusDeviceRemoved(value) {
+            const path = root.pathOf(value)
+            root.devicePaths = root.devicePaths.filter(p => p !== path)
+        }
+    }
+
+    Instantiator {
+        id: watchers
+        model: root.devicePaths
+        delegate: DBus.Properties {
+            required property string modelData
+            busType: DBus.BusType.System
+            service: root.upowerService
+            path: modelData
+            iface: "org.freedesktop.UPower.Device"
+            onRefreshed: Qt.callLater(root.rebuild)
+            onPropertiesChanged: Qt.callLater(root.rebuild)
+        }
+        onObjectAdded: Qt.callLater(root.rebuild)
+        onObjectRemoved: Qt.callLater(root.rebuild)
     }
 
     compactRepresentation: MouseArea {
