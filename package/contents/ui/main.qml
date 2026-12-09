@@ -87,12 +87,11 @@ PlasmoidItem {
     }
 
     fullRepresentation: Item {
-        // Wide enough for the longest name, within reason.
-        readonly property real fittedWidth: Math.max(Kirigami.Units.gridUnit * 8, Math.min(content.implicitWidth + Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 16))
-
-        Layout.preferredWidth: fittedWidth
+        // Same width settings as the GPU Monitor widget, so the two line up
+        // on the desktop. Names that do not fit are cut off with "…".
+        Layout.preferredWidth: Kirigami.Units.gridUnit * 12
         Layout.preferredHeight: content.implicitHeight + Kirigami.Units.largeSpacing * 2
-        Layout.minimumWidth: fittedWidth
+        Layout.minimumWidth: Kirigami.Units.gridUnit * 10
         Layout.minimumHeight: content.implicitHeight + Kirigami.Units.largeSpacing * 2
 
         ColumnLayout {
