@@ -7,7 +7,7 @@
         "Description": "Compact battery levels for your laptop and Bluetooth devices",
         "Icon": "battery-full-symbolic",
         "Category": "System Information",
-        "Version": "1.0.1",
+        "Version": "1.0.2",
         "Authors": [
             {
                 "Name": "Osman H. Romero",
